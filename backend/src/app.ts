@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import authRoutes from './routes/auth.routes';
 import eventsRoutes from './routes/events.routes';
+import bookingsRoutes from './routes/bookings.routes';
 
 dotenv.config();
 
@@ -17,5 +18,6 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/events', eventsRoutes);
+app.use('/api/bookings', bookingsRoutes);
 
 export default app;
