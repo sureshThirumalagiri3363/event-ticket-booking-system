@@ -8,11 +8,11 @@ const router = Router();
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user!.userId;
-        const { eventId, ticketsCount } = req.body;
+        const { eventId, tickets, ticketsCount } = req.body;
 
-        const count = Number(ticketsCount);
+        const count = Number(tickets ?? ticketsCount);
         if (!eventId || !count || count < 1) {
-            return res.status(400).json({ error: 'Valid eventId and ticketsCount (>= 1) are required' });
+            return res.status(400).json({ error: 'Valid eventId and tickets (>= 1) are required' });
         }
 
         const result = await prisma.$transaction(async (tx) => {
@@ -36,7 +36,7 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
                 data: {
                     userId,
                     eventId: event.id,
-                    ticketsCount: count,
+                    tickets: count,
                     totalPrice,
                     status: 'CONFIRMED',
                 },
@@ -48,7 +48,12 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
             return booking;
         });
 
-        return res.status(201).json({ booking: result });
+        return res.status(201).json({
+            booking: {
+                ...result,
+                ticketsCount: result.tickets,
+            },
+        });
     } catch (error: any) {
         if (error.message === 'EVENT_NOT_FOUND') {
             return res.status(404).json({ error: 'Event not found' });
@@ -67,7 +72,7 @@ router.get('/my', authenticate, async (req: AuthRequest, res: Response) => {
         const bookings = await prisma.booking.findMany({
             where: { userId },
             include: { event: true },
-            orderBy: { bookingDate: 'desc' },
+            orderBy: { bookedAt: 'desc' },
         });
 
         return res.status(200).json({ bookings });
@@ -84,7 +89,7 @@ router.get('/', authenticate, requireAdmin, async (_req: AuthRequest, res: Respo
                 user: { select: { id: true, name: true, email: true } },
                 event: true,
             },
-            orderBy: { bookingDate: 'desc' },
+            orderBy: { bookedAt: 'desc' },
         });
 
         return res.status(200).json({ bookings });
@@ -116,7 +121,7 @@ router.patch('/:id/cancel', authenticate, async (req: AuthRequest, res: Response
 
             await tx.event.update({
                 where: { id: booking.eventId },
-                data: { seatsAvailable: { increment: booking.ticketsCount } },
+                data: { seatsAvailable: { increment: booking.tickets } },
             });
 
             const updatedBooking = await tx.booking.update({
